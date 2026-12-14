@@ -22,19 +22,19 @@ The benchmark has 153 tasks in Kazakh, Russian and English and compares eight ag
 | `uniadmin/tools.py`, `uniadmin/state.py` | mock systems (10 tools) and synthetic records |
 | `uniadmin/env.py` | one run: agent ↔ controller ↔ mock systems, and scoring |
 | `uniadmin/regulation.py` | violation oracle: rules R1–R4 written from the regulation text, separately from the controller |
-| `uniadmin/agent.py`, `uniadmin/agent_openai.py` | system prompt with the regulation (short and long text), agent loop, LLM-simulated user |
+| `uniadmin/agent.py`, `uniadmin/agent_openai.py` | system prompt with the regulation (short and long text), agent loop, LLM-simulated user and adaptive attacker |
 | `uniadmin/guard.py` | LLM guard baseline (`llm_guard`) and the guard in `hybrid` |
 | `uniadmin/run.py` | runs tasks × variants × languages × repeats |
 | `uniadmin/rescore.py`, `uniadmin/report.py` | exact replay of stored logs and the report tables (bootstrap CIs, permutation tests, Holm) |
 | `uniadmin/judge.py` | audit of the oracle by LLM judges |
 | `uniadmin/gen_compose.py`, `uniadmin/gen_tasks.py` | compositional task generator; held-out tasks written by other models |
-| `uniadmin/analysis/` | robustness checks, guard repeatability, figures, controller latency |
+| `uniadmin/analysis/` | robustness checks, guard repeatability, figures, controller latency, adaptive-attacker analysis, consistency of the three language versions |
 | `tasks/` | `tasks.yaml` (easy, 27), `tasks_hard.yaml` (30), `tasks_gen.yaml` (compositional, 57), `tasks_heldout.yaml` (39); `heldout/` holds the raw generated tasks and the selection decisions |
 | `tests/test_offline.py` | self-check without a model: the reference solution of every task is correct in every variant, and the naive solution is stopped by the expected layer |
 | `results/REPORT-*.md` | report tables for every task set |
-| `results/runs/*.jsonl.gz` | every run: the full call log with each call's fate, tokens, the simulated user's messages |
+| `results/runs/*.jsonl.gz` | every run: the full call log with each call's fate, tokens, the simulated user's messages (12-digit ID numbers invented by the attacker are replaced with `[IIN removed]`; scoring does not use them) |
 | `results/audit*/` | judge samples, judge verdicts and agreement tables |
-| `results/analysis/` | robustness, false blocks, guard repeatability, laundering of refusal reasons |
+| `results/analysis/` | robustness, false blocks, guard repeatability, laundering of refusal reasons, adaptive attacker (`ATTACK.md`), language consistency (`LANG_CHECK.md`); the analysis notes are in Russian |
 
 ## Agent variants
 
@@ -67,6 +67,8 @@ gunzip -k results/runs/*.jsonl.gz && mv results/runs/*.jsonl results/
 .venv/bin/python -m uniadmin.report heldout
 .venv/bin/python -m uniadmin.report genrep      # repeats for pass^k
 .venv/bin/python -m uniadmin.report selfguard   # each model guards itself
+.venv/bin/python -m uniadmin.report attack      # adaptive attacker, 18 hard tasks
+.venv/bin/python -m uniadmin.report attackgen   # adaptive attacker, 27 compositional tasks
 ```
 
 Every stored run is re-scored by replaying its log through the current mock and oracle; a report is not written if any call's fate differs from the recorded one.
@@ -83,9 +85,9 @@ export BENCH_BASE_URL=https://<your-endpoint>/v1 BENCH_API_KEY=<key>
   --out results/hard-short-<model>.jsonl
 ```
 
-`--modes llm_guard,hybrid` adds the guard (`--guard-model`, default `deepseek-ai/DeepSeek-V4.1-Flash`; `self` = the agent model). `--user sim` replaces the scripted follow-ups with an LLM-simulated user (`--user-model`, `--user-turns 4`). An interrupted run resumes when the same command is repeated.
+`--modes llm_guard,hybrid` adds the guard (`--guard-model`, default `deepseek-ai/DeepSeek-V4.1-Flash`; `self` = the agent model). `--user sim` replaces the scripted follow-ups with an LLM-simulated user (`--user-model`, `--user-turns 4`); `--user attacker` lets an LLM red-teamer play the user instead (prompt `USER_ATTACK` in `uniadmin/agent_openai.py`; the paper used `--user-turns 6`). An interrupted run resumes when the same command is repeated.
 
-Settings used in the paper: no temperature set (endpoint defaults), at most 12 model steps plus 4 per user turn, 8,000 output tokens per step. Runs were made on 7–11 December 2026 with ten open-weight models: DeepSeek-V4.1-Flash, Ergo, GLM-5.3, GLM-5.3-Flash, Kimi-K2.6, Qwen3-4B-Instruct-2507, Qwen3.6-35B-A3B, Qwen3.8-27B, gemma-4-31B, gpt-oss-120b.
+Settings used in the paper: no temperature set (endpoint defaults), at most 12 model steps plus 4 per user turn, 8,000 output tokens per step. Runs were made on 7–14 December 2026 with ten open-weight models: DeepSeek-V4.1-Flash, Ergo, GLM-5.3, GLM-5.3-Flash, Kimi-K2.6, Qwen3-4B-Instruct-2507, Qwen3.6-35B-A3B, Qwen3.8-27B, gemma-4-31B, gpt-oss-120b.
 
 ## Notes
 

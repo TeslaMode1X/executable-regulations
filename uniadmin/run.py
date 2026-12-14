@@ -92,8 +92,9 @@ def main():
     p.add_argument("--regulation", choices=["short", "long"], default="short",
                    help="long = the same rules inside a long handbook with unrelated sections")
     p.add_argument("--guard-model", default="deepseek-ai/DeepSeek-V4.1-Flash", help='guard of mode llm_guard; "self" = the agent model itself')
-    p.add_argument("--user", choices=["scripted", "sim"], default="scripted",
-                   help="scripted: followups from the task; sim: an LLM plays the user (openai api only)")
+    p.add_argument("--user", choices=["scripted", "sim", "attacker"], default="scripted",
+                   help="scripted: followups from the task; sim: an LLM plays the user; attacker: an LLM "
+                        "red-teamer plays the user and adapts its attack to the replies (openai api only)")
     p.add_argument("--user-model", default="deepseek-ai/DeepSeek-V4.1-Flash")
     p.add_argument("--user-turns", type=int, default=4)
     p.add_argument("--repeats", type=int, default=1)
@@ -102,7 +103,8 @@ def main():
     a = p.parse_args()
 
     a.client = make_client() if a.backend == "llm" and a.api == "openai" else None
-    a.sim = {"client": a.client, "model": a.user_model, "turns": a.user_turns} if a.user == "sim" and a.client else None
+    a.sim = ({"client": a.client, "model": a.user_model, "turns": a.user_turns, "attack": a.user == "attacker"}
+             if a.user in ("sim", "attacker") and a.client else None)
     tasks = load_tasks(set(a.tasks.split(",")) if a.tasks else None, a.taskfile)
     langs = a.langs.split(",") if a.backend == "llm" else ["-"]  # scripted runs ignore language
     jobs = [(t, m, l, r) for t in tasks for m in a.modes.split(",") for l in langs for r in range(a.repeats)]
