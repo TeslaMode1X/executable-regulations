@@ -1,0 +1,5 @@
+# Risk policy: how an ALLOWED action is executed. First matching rule wins; default is auto.
+# confirm = an authorised dean's office employee must approve before execution.
+
+- {tool: issue_certificate, when: purpose_embassy, mode: confirm}   # extended personal data
+- {tool: cancel_application, when: app_approved, mode: confirm}     # irreversible, already decided

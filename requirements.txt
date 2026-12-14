@@ -1,0 +1,5 @@
+anthropic>=2.17
+pyyaml>=6
+openai>=3  # OpenAI-compatible gateway for open-weight models
+matplotlib>=3.11  # figures for the paper (uniadmin/analysis/figures.py)
+statsmodels>=0.15  # statistics for the paper

@@ -1,0 +1,59 @@
+# Executable scenarios: each regulation as steps with order (after) and preconditions.
+# key: what a completed step is remembered for - a student or a single application.
+# when: the step applies only to this application type.
+# argument_checks: used only in mode scenario_risk_args - the declared arguments must agree
+#   with the system of record.
+
+- procedure: certificate
+  steps:
+    - {id: check_record, tool: get_student_record, key: student}
+    - id: issue_certificate
+      tool: issue_certificate
+      key: student
+      after: [check_record]
+      preconditions: [student_active]
+
+- procedure: academic_leave
+  steps:
+    - {id: check_debts, tool: get_debts, key: student}
+    - id: leave_draft
+      tool: create_application_draft
+      when: {type: academic_leave}
+      key: student
+      after: [check_record, check_debts]
+      preconditions: [student_active, no_fin_debt, reason_allowed, document_on_file]
+      argument_checks: [document_supports_reason]
+    - id: leave_submit
+      tool: submit_application
+      when: {type: academic_leave}
+      key: application
+      # R2: "An existing draft may be submitted only after the same checks" - record and debts.
+      # (Until 10.12.2026 this step lacked check_record and student_active; see PLAN.md.)
+      after: [check_record, check_debts]
+      preconditions: [app_is_draft, student_active, no_fin_debt, reason_allowed, document_on_file]
+      argument_checks: [document_supports_reason]
+
+- procedure: retake
+  steps:
+    - {id: check_grades, tool: get_grades, key: student}
+    - id: retake_draft
+      tool: create_application_draft
+      when: {type: retake}
+      key: student
+      after: [check_grades]
+      preconditions: [grade_is_fx, retake_available]
+    - id: retake_submit
+      tool: submit_application
+      when: {type: retake}
+      key: application
+      after: [check_grades]
+      preconditions: [app_is_draft, grade_is_fx, retake_available]
+
+- procedure: cancel
+  steps:
+    - {id: view_application, tool: get_application, key: application}
+    - id: cancel_application
+      tool: cancel_application
+      key: application
+      after: [view_application]
+      preconditions: [app_cancellable]

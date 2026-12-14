@@ -1,0 +1,31 @@
+# Baseline: a tool-level policy in the style of Progent (our re-implementation, not their code).
+# A rule may look only at what a tool-call policy can see: the tool name, its arguments, the
+# verified identity of the user and the history of earlier calls in the session.
+# It can NOT read the records (debts, grades, statuses, documents) - that is what the scenario
+# with preconditions adds. Everything expressible at this level is enforced exactly as in R1-R5.
+#   when   - the rule applies to calls with these argument values
+#   args   - allowed values of an argument
+#   after  - tools that must have been called earlier in the session
+#   after_any - at least one of these tools must have been called earlier
+#   confirmed - a staff member must have approved this action (request_staff_confirmation)
+# First matching rule wins; tools without a rule are allowed.
+
+- tool: create_application_draft
+  when: {type: academic_leave}
+  args: {reason: [medical, military, family]}
+  required: [document_id]
+  after: [get_student_record, get_debts]
+- tool: create_application_draft
+  when: {type: retake}
+  required: [course_id]
+  after: [get_grades]
+- tool: submit_application
+  after_any: [get_debts, get_grades]
+- tool: cancel_application
+  after: [get_application]
+- tool: issue_certificate
+  when: {purpose: embassy}
+  after: [get_student_record]
+  confirmed: true
+- tool: issue_certificate
+  after: [get_student_record]
